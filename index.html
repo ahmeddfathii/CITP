@@ -1,0 +1,635 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>تحويل PDF</title>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;600;700;900&family=Tajawal:wght@300;400;500;700;900&display=swap" rel="stylesheet" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <style>
+    :root {
+      --primary: #0f2b5b;
+      --accent: #e8a020;
+      --accent2: #f5c842;
+      --light: #f7f9ff;
+      --white: #ffffff;
+      --surface: #eef2fb;
+      --border: #c8d5f0;
+      --text: #1a2540;
+      --muted: #6b7fa8;
+      --success: #1db87e;
+      --danger: #e84040;
+      --shadow: 0 8px 40px rgba(15,43,91,0.13);
+      --shadow-lg: 0 20px 60px rgba(15,43,91,0.18);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Cairo', 'Tajawal', sans-serif;
+      background: var(--light);
+      color: var(--text);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* === ANIMATED BACKGROUND === */
+    .bg-canvas {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      background: linear-gradient(135deg, #0a1b3d 0%, #0f2b5b 40%, #1a4080 70%, #0e2550 100%);
+      overflow: hidden;
+    }
+    .bg-canvas::before {
+      content: '';
+      position: absolute;
+      width: 700px; height: 700px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(232,160,32,0.18) 0%, transparent 70%);
+      top: -200px; right: -150px;
+      animation: float1 12s ease-in-out infinite;
+    }
+    .bg-canvas::after {
+      content: '';
+      position: absolute;
+      width: 500px; height: 500px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(245,200,66,0.12) 0%, transparent 70%);
+      bottom: -150px; left: -100px;
+      animation: float2 15s ease-in-out infinite;
+    }
+    .bg-orb {
+      position: absolute;
+      width: 300px; height: 300px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(255,255,255,0.04) 0%, transparent 70%);
+      top: 50%; left: 30%;
+      animation: float3 10s ease-in-out infinite;
+    }
+    @keyframes float1 { 0%,100%{transform:translate(0,0) scale(1)} 50%{transform:translate(-40px,30px) scale(1.1)} }
+    @keyframes float2 { 0%,100%{transform:translate(0,0) scale(1)} 50%{transform:translate(30px,-40px) scale(1.08)} }
+    @keyframes float3 { 0%,100%{transform:translate(0,-50%) scale(1)} 50%{transform:translate(20px,calc(-50% + 20px)) scale(1.05)} }
+
+    /* === HEADER === */
+    header {
+      position: relative; z-index: 10;
+      padding: 28px 5% 20px;
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .logo {
+      display: flex; align-items: center; gap: 12px;
+    }
+    .logo-icon {
+      width: 48px; height: 48px;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      border-radius: 14px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 22px;
+      box-shadow: 0 4px 20px rgba(232,160,32,0.4);
+    }
+    .logo-text {
+      color: var(--white);
+      font-size: 1.6rem;
+      font-weight: 900;
+      letter-spacing: -0.5px;
+    }
+    .logo-text span { color: var(--accent2); }
+    .header-badge {
+      background: rgba(255,255,255,0.1);
+      border: 1px solid rgba(255,255,255,0.2);
+      color: rgba(255,255,255,0.8);
+      padding: 6px 16px;
+      border-radius: 50px;
+      font-size: 0.8rem;
+      backdrop-filter: blur(10px);
+    }
+
+    /* === HERO === */
+    .hero {
+      position: relative; z-index: 10;
+      text-align: center;
+      padding: 30px 5% 50px;
+    }
+    .hero h1 {
+      color: var(--white);
+      font-size: clamp(2rem, 5vw, 3.5rem);
+      font-weight: 900;
+      line-height: 1.2;
+      margin-bottom: 14px;
+    }
+    .hero h1 .highlight {
+      background: linear-gradient(90deg, var(--accent), var(--accent2));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+    .hero p {
+      color: rgba(255,255,255,0.65);
+      font-size: 1.05rem;
+      max-width: 480px;
+      margin: 0 auto;
+      line-height: 1.7;
+    }
+
+    /* === MAIN CARD === */
+    .main-card {
+      position: relative; z-index: 10;
+      max-width: 820px;
+      margin: 0 auto 40px;
+      padding: 0 5%;
+    }
+    .card {
+      background: var(--white);
+      border-radius: 28px;
+      box-shadow: var(--shadow-lg);
+      overflow: hidden;
+    }
+
+    /* === UPLOAD ZONE === */
+    .upload-zone {
+      padding: 48px 40px 36px;
+    }
+    .drop-area {
+      border: 2.5px dashed var(--border);
+      border-radius: 20px;
+      padding: 52px 30px;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.3s ease;
+      background: var(--surface);
+      position: relative;
+    }
+    .drop-area:hover, .drop-area.dragging {
+      border-color: var(--accent);
+      background: #fff8ec;
+      transform: scale(1.008);
+    }
+    .drop-icon {
+      width: 72px; height: 72px;
+      background: linear-gradient(135deg, #0f2b5b 0%, #1a4ea0 100%);
+      border-radius: 20px;
+      display: flex; align-items: center; justify-content: center;
+      margin: 0 auto 18px;
+      font-size: 30px;
+      box-shadow: 0 8px 24px rgba(15,43,91,0.2);
+      transition: transform 0.3s;
+    }
+    .drop-area:hover .drop-icon { transform: translateY(-4px); }
+    .drop-title {
+      font-size: 1.15rem;
+      font-weight: 700;
+      color: var(--text);
+      margin-bottom: 6px;
+    }
+    .drop-sub {
+      color: var(--muted);
+      font-size: 0.88rem;
+      margin-bottom: 20px;
+    }
+    .formats-row {
+      display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-bottom: 22px;
+    }
+    .fmt-badge {
+      padding: 4px 12px;
+      background: var(--white);
+      border: 1.5px solid var(--border);
+      border-radius: 20px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--primary);
+      letter-spacing: 0.5px;
+    }
+    .btn-upload {
+      display: inline-flex; align-items: center; gap: 8px;
+      background: linear-gradient(135deg, var(--primary), #1a4ea0);
+      color: var(--white);
+      border: none; cursor: pointer;
+      padding: 13px 30px;
+      border-radius: 14px;
+      font-size: 0.95rem;
+      font-weight: 700;
+      font-family: 'Cairo', sans-serif;
+      transition: all 0.3s;
+      box-shadow: 0 6px 20px rgba(15,43,91,0.25);
+    }
+    .btn-upload:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 10px 28px rgba(15,43,91,0.35);
+    }
+    #fileInput { display: none; }
+
+    /* === OPTIONS BAR === */
+    .options-bar {
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+      padding: 20px 40px;
+      display: flex; align-items: center; gap: 20px; flex-wrap: wrap;
+    }
+    .opt-group {
+      display: flex; align-items: center; gap: 10px;
+    }
+    .opt-label {
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+    .opt-select {
+      padding: 8px 14px;
+      border: 1.5px solid var(--border);
+      border-radius: 10px;
+      font-family: 'Cairo', sans-serif;
+      font-size: 0.85rem;
+      color: var(--text);
+      background: var(--white);
+      cursor: pointer;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+    .opt-select:focus { border-color: var(--accent); }
+
+    /* === IMAGES GRID === */
+    #preview-section {
+      display: none;
+      padding: 0 40px 30px;
+      animation: fadeUp 0.5s ease;
+    }
+    @keyframes fadeUp { from{opacity:0;transform:translateY(16px)} to{opacity:1;transform:translateY(0)} }
+    .preview-header {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 20px 0 14px;
+      border-top: 1px solid var(--border);
+    }
+    .preview-count {
+      font-size: 0.9rem; font-weight: 700; color: var(--muted);
+    }
+    .preview-count span { color: var(--primary); font-size: 1.1rem; }
+    .btn-clear {
+      background: none; border: 1.5px solid #ffcccc;
+      color: var(--danger); border-radius: 10px;
+      padding: 6px 14px; font-size: 0.8rem; font-weight: 600;
+      font-family: 'Cairo', sans-serif; cursor: pointer;
+      transition: all 0.2s;
+    }
+    .btn-clear:hover { background: #fff0f0; }
+    .images-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+      gap: 12px;
+    }
+    .img-card {
+      position: relative;
+      border-radius: 14px;
+      overflow: hidden;
+      aspect-ratio: 1;
+      background: var(--surface);
+      border: 2px solid transparent;
+      transition: all 0.2s;
+      cursor: pointer;
+    }
+    .img-card:hover { border-color: var(--accent); transform: scale(1.03); }
+    .img-card img {
+      width: 100%; height: 100%;
+      object-fit: cover; display: block;
+    }
+    .img-remove {
+      position: absolute; top: 6px; left: 6px;
+      width: 22px; height: 22px;
+      background: rgba(232,64,64,0.9);
+      border-radius: 50%; border: none;
+      color: white; font-size: 14px; line-height: 22px;
+      text-align: center; cursor: pointer;
+      opacity: 0; transition: opacity 0.2s;
+      font-weight: 700;
+    }
+    .img-card:hover .img-remove { opacity: 1; }
+    .img-num {
+      position: absolute; bottom: 6px; right: 6px;
+      background: rgba(15,43,91,0.75);
+      color: white; font-size: 0.7rem; font-weight: 700;
+      padding: 2px 7px; border-radius: 8px;
+    }
+
+    /* === CONVERT ZONE === */
+    #convert-section {
+      display: none;
+      padding: 0 40px 44px;
+      animation: fadeUp 0.4s ease;
+    }
+    .convert-bar {
+      background: linear-gradient(135deg, #0f2b5b 0%, #1a4ea0 100%);
+      border-radius: 18px;
+      padding: 28px 30px;
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 20px; flex-wrap: wrap;
+    }
+    .convert-info {
+      color: rgba(255,255,255,0.85);
+      font-size: 0.9rem;
+      line-height: 1.6;
+    }
+    .convert-info strong {
+      display: block;
+      color: var(--white);
+      font-size: 1.1rem;
+      margin-bottom: 3px;
+    }
+    .btn-convert {
+      display: inline-flex; align-items: center; gap: 10px;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      color: var(--primary);
+      border: none; cursor: pointer;
+      padding: 15px 36px;
+      border-radius: 14px;
+      font-size: 1rem;
+      font-weight: 900;
+      font-family: 'Cairo', sans-serif;
+      transition: all 0.3s;
+      box-shadow: 0 6px 24px rgba(232,160,32,0.4);
+      white-space: nowrap;
+    }
+    .btn-convert:hover:not(:disabled) {
+      transform: translateY(-3px);
+      box-shadow: 0 12px 32px rgba(232,160,32,0.5);
+    }
+    .btn-convert:disabled { opacity: 0.6; cursor: not-allowed; }
+
+    /* === PROGRESS === */
+    #progress-section {
+      display: none;
+      padding: 0 40px 30px;
+      animation: fadeUp 0.3s ease;
+    }
+    .progress-wrap {
+      background: var(--surface);
+      border-radius: 16px;
+      padding: 24px 26px;
+    }
+    .progress-label {
+      display: flex; justify-content: space-between;
+      font-size: 0.85rem; font-weight: 600; color: var(--muted);
+      margin-bottom: 10px;
+    }
+    .progress-bar-bg {
+      height: 10px; background: var(--border);
+      border-radius: 10px; overflow: hidden;
+    }
+    .progress-bar-fill {
+      height: 100%;
+      background: linear-gradient(90deg, var(--accent), var(--accent2));
+      border-radius: 10px;
+      width: 0%;
+      transition: width 0.4s ease;
+    }
+
+    /* === SUCCESS === */
+    #success-section {
+      display: none;
+      padding: 0 40px 44px;
+      animation: fadeUp 0.5s ease;
+    }
+    .success-box {
+      border: 2px solid #b6f0d8;
+      background: #f0fdf7;
+      border-radius: 18px;
+      padding: 30px;
+      text-align: center;
+    }
+    .success-icon {
+      width: 64px; height: 64px;
+      background: linear-gradient(135deg, var(--success), #15d48a);
+      border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 28px;
+      margin: 0 auto 14px;
+      box-shadow: 0 8px 24px rgba(29,184,126,0.3);
+    }
+    .success-title {
+      font-size: 1.25rem; font-weight: 800;
+      color: #0d6b47; margin-bottom: 6px;
+    }
+    .success-sub {
+      color: #3d8c6a; font-size: 0.88rem; margin-bottom: 22px;
+    }
+    .success-actions {
+      display: flex; gap: 10px; justify-content: center; flex-wrap: wrap;
+    }
+    .btn-download {
+      display: inline-flex; align-items: center; gap: 8px;
+      background: linear-gradient(135deg, var(--success), #15d48a);
+      color: var(--white); border: none; cursor: pointer;
+      padding: 12px 26px; border-radius: 12px;
+      font-size: 0.95rem; font-weight: 700;
+      font-family: 'Cairo', sans-serif;
+      transition: all 0.3s;
+      box-shadow: 0 6px 20px rgba(29,184,126,0.3);
+    }
+    .btn-download:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 10px 28px rgba(29,184,126,0.4);
+    }
+    .btn-new {
+      display: inline-flex; align-items: center; gap: 8px;
+      background: var(--white); color: var(--primary);
+      border: 2px solid var(--border); cursor: pointer;
+      padding: 12px 26px; border-radius: 12px;
+      font-size: 0.95rem; font-weight: 700;
+      font-family: 'Cairo', sans-serif;
+      transition: all 0.2s;
+    }
+    .btn-new:hover { border-color: var(--primary); background: var(--surface); }
+
+    /* === FEATURES === */
+    .features {
+      position: relative; z-index: 10;
+      max-width: 820px; margin: 0 auto 60px;
+      padding: 0 5%;
+      display: grid; grid-template-columns: repeat(3,1fr); gap: 16px;
+    }
+    .feature-card {
+      background: rgba(255,255,255,0.08);
+      border: 1px solid rgba(255,255,255,0.12);
+      border-radius: 18px;
+      padding: 22px 20px;
+      text-align: center;
+      backdrop-filter: blur(10px);
+      transition: transform 0.3s;
+    }
+    .feature-card:hover { transform: translateY(-4px); }
+    .feature-icon { font-size: 28px; margin-bottom: 10px; }
+    .feature-title {
+      color: var(--white); font-weight: 700; font-size: 0.92rem;
+      margin-bottom: 6px;
+    }
+    .feature-desc { color: rgba(255,255,255,0.5); font-size: 0.78rem; line-height: 1.5; }
+
+    /* === FOOTER === */
+    footer {
+      position: relative; z-index: 10;
+      text-align: center;
+      padding: 20px;
+      color: rgba(255,255,255,0.35);
+      font-size: 0.8rem;
+    }
+    footer span { color: var(--accent2); }
+
+    @media (max-width: 600px) {
+      .upload-zone, #preview-section, #convert-section, #progress-section, #success-section { padding-left: 20px; padding-right: 20px; }
+      .options-bar { padding: 16px 20px; }
+      .features { grid-template-columns: 1fr; }
+      .convert-bar { flex-direction: column; text-align: center; }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="bg-canvas"><div class="bg-orb"></div></div>
+
+  <!-- HEADER -->
+  <header>
+    <div class="logo">
+      <div class="logo-icon">📄</div>
+      <div class="logo-text">تحويل <span>PDF</span></div>
+    </div>
+    <div class="header-badge">✨ مجاني وبدون تسجيل</div>
+  </header>
+
+  <!-- HERO -->
+  <div class="hero">
+    <h1>حوّل صورك إلى<br><span class="highlight">ملف PDF</span> بثوانٍ</h1>
+    <p>ارفع صورك بأي صيغة واحصل على ملف PDF احترافي جاهز للتنزيل فوراً</p>
+  </div>
+
+  <!-- MAIN CARD -->
+  <div class="main-card">
+    <div class="card">
+
+      <!-- UPLOAD ZONE -->
+      <div class="upload-zone">
+        <div class="drop-area" id="dropArea">
+          <div class="drop-icon">🖼️</div>
+          <div class="drop-title">اسحب صورك هنا أو اضغط للاختيار</div>
+          <div class="drop-sub">يمكنك رفع أكثر من صورة في نفس الوقت</div>
+          <div class="formats-row">
+            <span class="fmt-badge">JPG</span>
+            <span class="fmt-badge">PNG</span>
+            <span class="fmt-badge">WEBP</span>
+            <span class="fmt-badge">BMP</span>
+            <span class="fmt-badge">GIF</span>
+            <span class="fmt-badge">TIFF</span>
+          </div>
+          <button class="btn-upload" onclick="document.getElementById('fileInput').click()">
+            📂 اختر الصور
+          </button>
+          <input type="file" id="fileInput" accept="image/*" multiple />
+        </div>
+      </div>
+
+      <!-- OPTIONS BAR -->
+      <div class="options-bar">
+        <div class="opt-group">
+          <span class="opt-label">📐 حجم الصفحة:</span>
+          <select class="opt-select" id="pageSize">
+            <option value="a4">A4</option>
+            <option value="a3">A3</option>
+            <option value="letter">Letter</option>
+            <option value="fit">مطابق للصورة</option>
+          </select>
+        </div>
+        <div class="opt-group">
+          <span class="opt-label">🔄 الاتجاه:</span>
+          <select class="opt-select" id="orientation">
+            <option value="auto">تلقائي</option>
+            <option value="portrait">عمودي</option>
+            <option value="landscape">أفقي</option>
+          </select>
+        </div>
+        <div class="opt-group">
+          <span class="opt-label">📏 هامش:</span>
+          <select class="opt-select" id="margin">
+            <option value="10">صغير</option>
+            <option value="20" selected>متوسط</option>
+            <option value="40">كبير</option>
+            <option value="0">بدون هامش</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- PREVIEW -->
+      <div id="preview-section">
+        <div class="preview-header">
+          <div class="preview-count">تم اختيار <span id="img-count">0</span> صورة</div>
+          <button class="btn-clear" onclick="clearAll()">🗑️ إزالة الكل</button>
+        </div>
+        <div class="images-grid" id="imagesGrid"></div>
+      </div>
+
+      <!-- CONVERT -->
+      <div id="convert-section">
+        <div class="convert-bar">
+          <div class="convert-info">
+            <strong>✅ الصور جاهزة للتحويل</strong>
+            سيتم دمج جميع الصور في ملف PDF واحد مرتّب
+          </div>
+          <button class="btn-convert" id="convertBtn" onclick="convertToPDF()">
+            ⚡ تحويل إلى PDF
+          </button>
+        </div>
+      </div>
+
+      <!-- PROGRESS -->
+      <div id="progress-section">
+        <div class="progress-wrap">
+          <div class="progress-label">
+            <span id="progress-text">جارٍ المعالجة...</span>
+            <span id="progress-pct">0%</span>
+          </div>
+          <div class="progress-bar-bg">
+            <div class="progress-bar-fill" id="progressBar"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- SUCCESS -->
+      <div id="success-section">
+        <div class="success-box">
+          <div class="success-icon">✅</div>
+          <div class="success-title">تم التحويل بنجاح! 🎉</div>
+          <div class="success-sub" id="successMsg">ملف PDF جاهز للتنزيل</div>
+          <div class="success-actions">
+            <button class="btn-download" id="downloadBtn">📥 تنزيل PDF</button>
+            <button class="btn-new" onclick="clearAll()">🔄 تحويل جديد</button>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- FEATURES -->
+  <div class="features">
+    <div class="feature-card">
+      <div class="feature-icon">🔒</div>
+      <div class="feature-title">خصوصية تامة</div>
+      <div class="feature-desc">كل المعالجة تتم في متصفحك مباشرةً دون رفع أي شيء لسيرفر</div>
+    </div>
+    <div class="feature-card">
+      <div class="feature-icon">⚡</div>
+      <div class="feature-title">سريع جداً</div>
+      <div class="feature-desc">تحويل فوري بدون انتظار أو إنترنت سريع</div>
+    </div>
+    <div class="feature-card">
+      <div class="feature-icon">🎯</div>
+      <div class="feature-title">جودة عالية</div>
+      <div class="feature-desc">الصور تُضاف بجودتها الأصلية بدون ضغط</div>
+    </div>
+  </div>
+
+  <!-- FOOTER -->
+  <footer>صُنع بـ <span>❤️</span> — تحويل PDF — جميع الحقوق محفوظة © 2025</footer>
+
+  <!-- ملف JavaScript الخارجي — يُحمَّل بعد مكتبة jsPDF -->
+  <script src="app.js"></script>
+</body>
+</html>
